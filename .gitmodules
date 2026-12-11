@@ -19,7 +19,7 @@
 	branch =  dba17456a1a213ffc36399548064fef02096aff4
 [submodule "models/AMPTGenesis"]
 	path = models/AMPTGenesis
-	url = git@github.com:USPHydro/AMPTGenesis.git
+	url = git@github.com:the-nuclear-confectionery/AMPTGenesis.git
 	branch = cartesian
 [submodule "models/freestream"]
 	path = models/freestream
