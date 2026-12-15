@@ -1,10 +1,11 @@
 name: ctop
 channels:
   - conda-forge
+  - nodefaults  # never Anaconda's own channel, which Miniconda and Anaconda add
 dependencies:
   # Python and scientific libraries
   - python=3.10
-  - numpy
+  - numpy=1.26  # the same on Linux and macOS (on Linux, Boost 1.78 needs numpy < 2)
   - pyyaml
   - h5py
   - scipy

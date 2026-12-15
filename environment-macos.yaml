@@ -1,0 +1,54 @@
+# The chain's conda environment on macOS (Apple silicon or Intel). The same as
+# environment.yaml except the compilers, bash and make from conda-forge, and the Boost
+# and ROOT versions.
+#   conda env create -f environment-macos.yaml
+name: ctop
+channels:
+  - conda-forge
+  - nodefaults  # never Anaconda's own channel, which Miniconda and Anaconda add
+dependencies:
+  # Python and scientific libraries
+  - python=3.10
+  - numpy=1.26  # the same on Linux and macOS (on Linux, Boost 1.78 needs numpy < 2)
+  - pyyaml
+  - h5py
+  - scipy
+  - matplotlib
+  - pandas
+  - uproot
+  - seaborn
+  - pytest
+  - jsonschema
+  
+  # General libraries and tools
+  - parallel
+  # Compilers: conda-forge's clang (with OpenMP) and gfortran for macOS. They set CC,
+  # CXX and FC on activation; Xcode's command line tools provide the SDK.
+  - c-compiler
+  - cxx-compiler
+  - fortran-compiler
+  - llvm-openmp
+  - gfortran  # the plain name, which AMPT's build calls
+  - bash>=5  # ./chain needs bash 4 or newer; macOS has 3.2
+  - make
+  - openmpi
+  - hdf5
+  - pkg-config  # HDF5's h5c++ calls it (TRENTo finds HDF5 through h5c++)
+  - zlib
+  - doxygen
+  - gsl=2.7  # 2.7.1 is not on conda-forge
+  - cmake>=3.24,<4  # some modules still declare cmake_minimum_required < 3.5
+  - eigen=3.4.0
+  - yaml-cpp>=0.8
+  - sqlite  # qvector_analysis
+  
+  # macOS: Boost 1.85 (Linux: 1.78) and ROOT 6.32.16. With Boost 1.78, conda-forge gives
+  # ROOT 6.32.0, whose interpreter fails at start on a Mac (its C++ modules need <mdspan>,
+  # not in libc++ 16); 6.32.16's libxml2 needs icu 75 or none, Boost 1.78 needs icu <= 73.
+  - boost=1.85
+  - boost-cpp=1.85
+  
+  # ROOT (no GUI/display dependencies needed)
+  - root_base=6.32.16
+  - ca-certificates
+  - openssl

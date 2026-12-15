@@ -75,6 +75,8 @@ what changes for someone running the chain.
   KNOWN_ISSUES #2 and #4.
 - Setup refuses the conda `base` env, and never acts on another checkout through a
   `WORKDIR` stored in the env.
+- TRENTo stopped before the first event on a machine without `~/.local/share`
+  (KNOWN_ISSUES #6); the TRENTo stage now makes the folder first.
 
 ### New
 
@@ -95,9 +97,61 @@ what changes for someone running the chain.
   `scripts/submit_from_surfaces.sh` and needs its folders set.
 - The scripts export `PYTHONNOUSERSITE=1`, so packages in `~/.local` cannot shadow the
   env's.
+- Other machines: `environment-macos.yaml` for macOS (clang, OpenMP, gfortran and bash 5
+  from conda-forge). The setup scripts work without `wget`, `sha256sum`, `nproc` or `g++`
+  (Kokkos and Cabana get their compiler from `CHAIN_CXX`, `g++` on Linux as before).
+  `.gitattributes` keeps LF line endings in a checkout made with Windows git.
+- macOS: the whole chain builds and runs with the env's clang 16 (which ROOT 6.32 holds
+  back) and a recent Command Line Tools. Everything below applies on macOS only.
+  - The setup scripts choose the SDK once per `./chain` run: xcrun's, else the newest
+    installed one with which C++20 `<complex>` compiles (the math.h of SDK 27 needs a newer
+    clang in C++20 mode; qvector_writter and qvector_analysis failed). CMake builds get it
+    as `CMAKE_OSX_SYSROOT`; Kokkos is rebuilt when the choice changes.
+  - `setup/macos.cmake`, passed to every CMake build: turns off libc++'s availability
+    marks, which refused floating-point `std::to_chars` (ICCING), and drops clang's second
+    rpath with OpenMP.
+  - dyld refuses a program with the same rpath twice: CCAKE, SMASH and AMPT built but did
+    not start. SMASH takes the rpath from ROOT only, AMPT links with `-nodefaultrpaths`.
+  - ICCING takes `cyl_bessel_k` from Boost.Math, which libc++ lacks
+    (`setup/patches/iccing-libcxx-cyl-bessel-k.patch`): its results differ from Linux in
+    the last bits.
+  - analytical_cooperfrye is built with the env's compiler, not `/usr/bin/c++`.
+  - `environment-macos.yaml` adds pkg-config, which HDF5's `h5c++` needs (TRENTo).
+  - `environment-macos.yaml` pins ROOT 6.32.16 and Boost 1.85 (Linux keeps Boost 1.78), so
+    the Mac env comes from conda-forge alone. With `nodefaults` and Boost 1.78, conda gave
+    ROOT 6.32.0, built with runtime C++ modules, whose interpreter fails at start (libc++
+    16 has no `<mdspan>`): SMASH aborted and qvector_writter crashed in T1. 6.32.16 cannot
+    be installed with Boost 1.78 (icu). Boost 1.85's `cyl_bessel_k` (ICCING) gives the same
+    numbers as 1.78's. Boost 1.85 no longer needs libc++ to keep `std::unary_function`,
+    which Boost 1.78 did (TRENTo, AMPTGenesis), so `setup/macos.cmake` no longer asks for it.
+- `environment.yaml` and `environment-macos.yaml` pin numpy 1.26, the version Linux has
+  (Boost 1.78 needs numpy < 2 there); the Mac env had numpy 2.2.
+- `./chain` checks for bash 4 or newer and, if it is older, says to activate the env. Under
+  macOS's own bash 3.2 it stopped with "unbound variable".
+- `./chain install` and `./chain rebuild` first check for the system tools the conda env
+  does not provide (git, make, patch, rsync, curl or wget) and name any that are missing;
+  `./chain doctor` checks them too, and the README lists them. On a fresh Ubuntu under
+  WSL, which has no make, every build failed with CMake's "unable to find a build
+  program". Without patch the CCAKE patch was skipped with only a warning; without rsync
+  every event failed.
+- `environment.yaml` and `environment-macos.yaml` list `nodefaults`: with Miniconda or
+  Anaconda, conda otherwise adds Anaconda's own channel (`repo.anaconda.com`), whose
+  terms of use can require a licence, and mixes its builds with conda-forge's.
+- Lock files: `conda-linux-64.lock` and `conda-osx-arm64.lock` list the exact packages
+  the chain was tested with (`conda create -n ctop --file <lock file>`, no solving). They
+  were made with `conda list --explicit --md5` from envs that passed the install, the
+  doctor, the example, T0 and T1. The README installs from them and explains conda's
+  version, Miniforge, clusters, WSL and macOS. In the Linux lock, pythia8 and awkward-cpp
+  are builds for processors with AVX2; the README says to use `environment.yaml` on older
+  ones.
 
 ### Tests and CI
 
+- `chain.yml` keeps its two caches (the env and ccache) per processor, keyed on the flags
+  `-march=native` gives on the runner. CCAKE, TRENTo and PYTHIA are built with
+  `-march=native`, which ccache treats as the same flag everywhere, so it can hand objects
+  compiled for one processor to a runner with another. In pull request #10, CCAKE died
+  with SIGILL in T1 after ccache had reused 300 of 421 objects from the nightly run.
 - T0 covers the config each stage writes for its module (TRENTo, ICCING, AMPT,
   AMPTGenesis, CCAKE, BQSSampler, the afterburners); every fix above has a test that
   failed before it.
@@ -109,6 +163,9 @@ what changes for someone running the chain.
   (`ci/apt-install.sh`); the install itself still has to succeed.
 - T2 data folders default to `tests/t2/data/` (`CHAIN_VGCC_DIR`,
   `CHAIN_GOLD_SURFACES_DIR` override).
+- `portability.yml` (by hand): `ci/portability.sh`, a fresh install, doctor, T0 and T1, on
+  Linux ARM, WSL 2 (Ubuntu 24.04) and Rocky Linux 8 (glibc 2.28). macOS is tested on a
+  Mac (GitHub's Apple-silicon runners were not available).
 
 ### Removed
 

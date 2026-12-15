@@ -11,6 +11,14 @@
 #   ./chain doctor                  environment / build sanity checks
 #   ./chain validate [t0|t1|t2]     run the validation tiers (default t0)
 #   ./chain modules                 list known modules
+
+# bash 4 or newer: the registry below uses associative arrays. macOS's own bash is 3.2;
+# the env's is 5. Without this check bash 3.2 stops with "unbound variable".
+if [ "${BASH_VERSINFO:-0}" -lt 4 ]; then
+  echo "chain: needs bash 4 or newer, this is ${BASH_VERSION:-not bash}." \
+       "Activate the env first (conda activate ctop), then run ./chain again." >&2
+  exit 1
+fi
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -114,6 +122,7 @@ ensure_submodules() {
 # ---------------------------------------------------------------- commands --
 cmd_install() {
   require_conda
+  require_tools
   log "installing into conda prefix: $PREFIX (jobs: $JOBS)"
   ensure_submodules
   bash "$WORKDIR/setup/env.sh"
@@ -134,6 +143,7 @@ cmd_install() {
 cmd_rebuild() {
   (( $# )) || die "usage: ./chain rebuild <module...>   (see './chain modules')"
   require_conda
+  require_tools
   local m
   for m in "$@"; do
     known_module "$m" || die "unknown module: $m (see './chain modules')"
@@ -235,9 +245,10 @@ cmd_doctor() {
   check "conda env active (CONDA_PREFIX)" test -n "${CONDA_PREFIX:-}"
   check "conda env is not 'base' (build into the chain env)" test "${CONDA_DEFAULT_ENV:-}" != "base"
   check "python is the env's python (not system)" bash -c '[[ "$(command -v python)" == "${CONDA_PREFIX}"/* ]]'
-  check "g++" command -v g++
+  check "C++ compiler ($CHAIN_CXX)" command -v "$CHAIN_CXX"
   check "gfortran" command -v gfortran
   check "cmake" command -v cmake
+  check "system tools: git, make, patch, rsync, curl or wget" bash -c 'for t in git make patch rsync; do command -v "$t"; done && { command -v curl || command -v wget; }'
   check "python yaml+jsonschema" python -c 'import yaml, jsonschema'
   check "pytest" python -c 'import pytest'
   echo "external dependencies (in \$CONDA_PREFIX):"
